@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Simple Substitution Cipher Workbench</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #eff3f2;
+      --paper: #ffffff;
+      --ink: #182723;
+      --muted: #50625d;
+      --line: #d5dfdb;
+      --accent: #185d4c;
+      --accent-dark: #124536;
+      --wash: #e7f2ee;
+      --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    main { max-width: 76rem; margin: auto; padding: 2.75rem 1.5rem; }
+    header { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 1.35rem; }
+    h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.35rem); letter-spacing: -.045em; }
+    h2, label { margin: 0; font-size: 1rem; font-weight: 700; }
+    button, textarea, input { font: inherit; }
+    button {
+      padding: .45rem .8rem;
+      border: 1px solid var(--line);
+      border-radius: .4rem;
+      background: var(--paper);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); background: var(--wash); }
+    button:disabled { cursor: default; color: #687672; background: #f5f7f6; }
+    :focus-visible { outline: 3px solid #28765f; outline-offset: 2px; }
+    .primary { border-color: var(--accent); background: var(--accent); color: white; }
+    .primary:hover:not(:disabled) { background: var(--accent-dark); color: white; }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: .75rem;
+      padding: 1rem 1.15rem;
+      background: var(--paper);
+    }
+    .stack { display: grid; gap: .85rem; }
+    .bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .65rem; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 5.8rem;
+      margin: .55rem 0 .72rem;
+      padding: .65rem .75rem;
+      border: 1px solid #a9b9b3;
+      border-radius: .45rem;
+      background: #fbfcfc;
+      color: var(--ink);
+      font-family: var(--mono);
+      resize: vertical;
+    }
+    .caption, .status { color: var(--muted); font-size: .9rem; }
+    .status { margin: 0; min-height: 1.4em; }
+    .solve-hint { margin: .55rem 0 0; }
+    .puzzle {
+      min-height: 4.5rem;
+      margin-top: .7rem;
+      padding: .75rem .85rem;
+      border: 1px solid var(--line);
+      border-radius: .5rem;
+      background: #f7f9f8;
+      font: 1rem/1.3 var(--mono);
+    }
+    .puzzle:empty::before { content: "Your loaded cipher will appear here."; color: var(--muted); font-family: system-ui, sans-serif; }
+    .word { display: inline; }
+    .word.short { display: inline-block; }
+    .pair {
+      display: inline-grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: 1.35rem 1.3rem;
+      width: 1.24rem;
+      margin-block: .1rem;
+      align-items: center;
+      text-align: center;
+      vertical-align: top;
+    }
+    .letter-button { padding: 0; border: 0; border-radius: .2rem; background: transparent; color: inherit; font: inherit; }
+    .letter-button.highlighted, .letter-button.highlighted:hover {
+      background: var(--accent);
+      color: white;
+    }
+    .guess { color: var(--accent-dark); font-weight: 680; }
+    .guess.blank { color: #6d8179; font-weight: 400; }
+    .guess-editor {
+      width: 100%;
+      min-width: 0;
+      height: 1.25rem;
+      padding: 0;
+      border: 1px solid var(--accent);
+      border-radius: .2rem;
+      background: white;
+      color: var(--ink);
+      text-align: center;
+      font: inherit;
+    }
+    .guess-editor:focus-visible { outline-offset: 0; outline-width: 1px; }
+    .guess-editor.uppercase { text-transform: uppercase; }
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .85rem;
+    }
+    .key-panel { min-width: 0; }
+    .key-panel .bar { flex-wrap: nowrap; }
+    .key-panel .bar button { flex: none; }
+    .key-scroll { margin-top: .6rem; overflow-x: auto; }
+    .key-row {
+      display: grid;
+      grid-template-columns: repeat(26, minmax(.78rem, 1fr));
+      min-width: 20.6rem;
+      padding: .22rem .15rem;
+      text-align: center;
+      font: .9rem/1.4 var(--mono);
+    }
+    .key-row.fixed { color: var(--muted); }
+    .key-row .letter-button:focus-visible { outline-offset: -2px; }
+    .key-row.mapping { background: var(--wash); border-radius: .3rem; color: var(--accent-dark); font-weight: 700; }
+    .key-row.mapping > span { display: grid; min-width: 0; }
+    .frequency { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.3rem, 1fr)); gap: .3rem; margin-top: .65rem; }
+    .frequency span { display: grid; text-align: center; padding: .2rem; background: var(--wash); border-radius: .25rem; font: .9rem/1.4 var(--mono); }
+    .frequency small { font-size: .85rem; color: var(--muted); }
+    .footer { padding-inline: .1rem; }
+    .clipboard-field {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      opacity: 0;
+    }
+    [hidden] { display: none !important; }
+    @media (max-width: 50rem) {
+      .keys { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 36rem) {
+      main { padding: 1.2rem .7rem; }
+      header { display: block; margin-bottom: .8rem; }
+      .panel { padding: .8rem; }
+      .puzzle { padding: .6rem .4rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Simple Substitution Cipher Workbench</h1>
+    </header>
+
+    <div class="stack">
+      <form id="cipher-form" class="panel">
+        <label for="cipher-input">Ciphertext</label>
+        <textarea id="cipher-input" placeholder="Paste your cryptogram here…" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div class="actions">
+          <button class="primary" type="submit">Load cipher</button>
+          <button type="button" id="clear-cipher">Clear cipher</button>
+        </div>
+      </form>
+
+      <section class="panel" aria-labelledby="puzzle-title">
+        <div class="bar">
+          <h2 id="puzzle-title">Working text</h2>
+          <div class="actions">
+            <button type="button" id="count-toggle" aria-controls="frequency" aria-expanded="false" disabled>Show letter counts</button>
+            <button type="button" id="reset" disabled>Reset guesses</button>
+            <button type="button" id="copy-excerpt" disabled>Copy excerpt</button>
+            <button type="button" id="copy-solution" disabled>Copy solution</button>
+          </div>
+        </div>
+        <p class="caption solve-hint" id="solve-hint">Click a letter in the working text or either key to edit its substitution. Press Backspace to erase a guess.</p>
+        <div id="puzzle" class="puzzle"></div>
+        <div id="frequency" class="frequency" hidden></div>
+      </section>
+
+      <div class="keys">
+        <section class="panel key-panel" aria-labelledby="k2-title">
+          <div class="bar">
+            <h2 id="k2-title">K2 key (plaintext → ciphertext):</h2>
+            <button type="button" id="copy-k2" aria-describedby="k2-title">Copy alphabet</button>
+          </div>
+          <div class="key-scroll">
+            <div class="key-row fixed" id="k2-reference" aria-label="Plaintext alphabet"></div>
+            <div class="key-row mapping" id="k2-key" aria-label="Ciphertext equivalents"></div>
+          </div>
+        </section>
+        <section class="panel key-panel" aria-labelledby="k1-title">
+          <div class="bar">
+            <h2 id="k1-title">K1 key (ciphertext → plaintext):</h2>
+            <button type="button" id="copy-k1" aria-describedby="k1-title">Copy alphabet</button>
+          </div>
+          <div class="key-scroll">
+            <div class="key-row fixed" id="k1-reference" aria-label="Ciphertext alphabet"></div>
+            <div class="key-row mapping" id="k1-key" aria-label="Plaintext equivalents"></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="bar footer">
+        <div class="actions">
+          <button type="button" id="save" disabled>Save work</button>
+          <button type="button" id="restore">Restore saved work</button>
+        </div>
+        <p id="status" class="status" role="status"></p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    "use strict";
+
+    const cipherAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const plainAlphabet = "abcdefghijklmnopqrstuvwxyz";
+    const storageKey = "cryptogram-workbench-v1";
+    const byId = (id) => document.getElementById(id);
+    const input = byId("cipher-input");
+    const puzzle = byId("puzzle");
+    const frequency = byId("frequency");
+    const countToggle = byId("count-toggle");
+    const copyExcerpt = byId("copy-excerpt");
+    const copySolution = byId("copy-solution");
+    const status = byId("status");
+
+    let ciphertext = "";
+    let cipherToPlain = new Map();
+    let activeTile = null;
+    let puzzleLetters = [];
+
+    const guessEditor = document.createElement("input");
+    guessEditor.className = "guess-editor";
+    guessEditor.type = "text";
+    guessEditor.maxLength = 1;
+    guessEditor.autocomplete = "off";
+    guessEditor.spellcheck = false;
+    guessEditor.setAttribute("aria-describedby", "solve-hint");
+
+    function makeTile(character, guess, isK2 = false) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "letter-button";
+      button.textContent = character;
+      const tile = { character, button, guess, isK2 };
+      button.addEventListener("click", () => editGuess(tile));
+      return tile;
+    }
+
+    function buildKey(referenceId, mappingId, alphabet, isK2) {
+      const reference = byId(referenceId);
+      const mapping = byId(mappingId);
+      return Array.from(alphabet, (character) => {
+        const cell = document.createElement("span");
+        const guess = document.createElement("span");
+        const tile = makeTile(character, guess, isK2);
+        cell.append(guess);
+        mapping.append(cell);
+        reference.append(tile.button);
+        return tile;
+      });
+    }
+
+    const k2Tiles = buildKey("k2-reference", "k2-key", plainAlphabet, true);
+    const k1Tiles = buildKey("k1-reference", "k1-key", cipherAlphabet, false);
+
+    function drawWorkingText() {
+      puzzleLetters = [];
+      const seenLetters = new Set();
+      const fragment = document.createDocumentFragment();
+      for (const token of ciphertext.match(/ |[^ ]+/g) || []) {
+        if (token === " ") {
+          fragment.append(token);
+          continue;
+        }
+
+        const word = document.createElement("span");
+        word.className = token.length < 15 ? "word short" : "word";
+        for (const character of token) {
+          const pair = document.createElement("span");
+          pair.className = "pair";
+          const guess = document.createElement("span");
+          guess.className = "guess";
+          if (cipherAlphabet.includes(character)) {
+            const tile = makeTile(character, guess);
+            tile.button.tabIndex = seenLetters.has(character) ? -1 : 0;
+            seenLetters.add(character);
+            pair.append(tile.button, guess);
+            puzzleLetters.push(tile);
+          } else {
+            guess.textContent = character;
+            pair.append(character, guess);
+          }
+          word.append(pair);
+        }
+        fragment.append(word);
+      }
+      puzzle.replaceChildren(fragment);
+    }
+
+    function renderKey(tiles, substitutions, label) {
+      for (const tile of tiles) {
+        const { character, button, guess } = tile;
+        const replacement = substitutions.get(character);
+        guess.textContent = replacement || "–";
+        button.classList.toggle("highlighted", tile === activeTile);
+        button.setAttribute("aria-expanded", tile === activeTile);
+        const name = `${label} letter ${character}`;
+        button.setAttribute("aria-label", replacement ? `${name}, assigned to ${replacement}` : name);
+      }
+    }
+
+    function invertKey() {
+      return new Map(Array.from(cipherToPlain, ([cipher, plain]) => [plain, cipher]));
+    }
+
+    function render() {
+      const plainToCipher = invertKey();
+      renderKey(k2Tiles, plainToCipher, "K2 plaintext");
+      renderKey(k1Tiles, cipherToPlain, "K1 cipher");
+
+      const activeCipher = activeTile?.isK2 ? plainToCipher.get(activeTile.character) : activeTile?.character;
+      for (const { character, button, guess } of puzzleLetters) {
+        const replacement = cipherToPlain.get(character);
+        guess.textContent = replacement || "–";
+        guess.classList.toggle("blank", !replacement);
+        button.classList.toggle("highlighted", character === activeCipher);
+        button.setAttribute("aria-expanded", button === activeTile?.button);
+        button.setAttribute("aria-label", replacement ? `${character} decodes to ${replacement}` : `Cipher letter ${character}`);
+      }
+      byId("reset").disabled = !cipherToPlain.size;
+      byId("clear-cipher").disabled = !ciphertext && !input.value;
+      byId("save").disabled = !ciphertext && !cipherToPlain.size;
+      countToggle.disabled = !ciphertext;
+      copySolution.disabled = !ciphertext;
+      copyExcerpt.disabled = !puzzleLetters.length ||
+        puzzleLetters.some(({ character }) => !cipherToPlain.has(character));
+    }
+
+    function editGuess(tile) {
+      closeEditor();
+      activeTile = tile;
+      tile.guess.hidden = true;
+      guessEditor.value = tile.guess.textContent === "–" ? "" : tile.guess.textContent;
+      guessEditor.classList.toggle("uppercase", tile.isK2);
+      guessEditor.autocapitalize = tile.isK2 ? "characters" : "off";
+      guessEditor.setAttribute("aria-label", `${tile.isK2 ? "Cipher" : "Plain"} letter for ${tile.character}`);
+      tile.guess.after(guessEditor);
+      render();
+      guessEditor.focus({ preventScroll: true });
+      guessEditor.select();
+    }
+
+    function closeEditor(returnFocus = false) {
+      if (!activeTile) return;
+      const { button, guess } = activeTile;
+      activeTile = null;
+      guess.hidden = false;
+      guessEditor.remove();
+      if (returnFocus) button.focus({ preventScroll: true });
+    }
+
+    function applyGuess(letter) {
+      const { character, isK2 } = activeTile;
+      const cipher = isK2 ? letter.toUpperCase() : character;
+      const plain = isK2 ? character : letter;
+      if (plain) {
+        for (const [otherCipher, assignedPlain] of cipherToPlain) {
+          if (assignedPlain === plain) cipherToPlain.delete(otherCipher);
+        }
+      }
+      if (cipher && plain) {
+        cipherToPlain.set(cipher, plain);
+      } else if (cipher) {
+        cipherToPlain.delete(cipher);
+      }
+      closeEditor(true);
+      render();
+      status.textContent = letter ? `${cipher} decodes to ${plain}.` : `Assignment cleared for ${character}.`;
+    }
+
+    function readGuess(event) {
+      if (!activeTile || event.isComposing) return;
+      const letter = guessEditor.value.toLowerCase();
+      if (/^[a-z]$/.test(letter)) {
+        applyGuess(letter);
+      } else if (letter === "" || letter === "-") {
+        applyGuess("");
+      } else {
+        const previous = activeTile.guess.textContent;
+        guessEditor.value = previous === "–" ? "" : previous;
+        guessEditor.select();
+      }
+    }
+
+    guessEditor.addEventListener("input", readGuess);
+    guessEditor.addEventListener("compositionend", readGuess);
+    guessEditor.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      closeEditor(true);
+      render();
+    });
+    guessEditor.addEventListener("blur", () => {
+      if (!activeTile) return;
+      closeEditor();
+      render();
+    });
+
+    function setCountsVisible(visible) {
+      frequency.hidden = !visible;
+      countToggle.setAttribute("aria-expanded", visible);
+      countToggle.textContent = visible ? "Hide letter counts" : "Show letter counts";
+    }
+
+    function drawCounts() {
+      const counts = Object.fromEntries(Array.from(cipherAlphabet, (letter) => [letter, 0]));
+      for (const { character } of puzzleLetters) counts[character] += 1;
+      const sorted = Object.entries(counts).sort(([, first], [, second]) => second - first);
+      frequency.replaceChildren(...sorted.map(([letter, tally]) => {
+        const tile = document.createElement("span");
+        const amount = document.createElement("small");
+        amount.textContent = tally;
+        tile.append(letter, amount);
+        return tile;
+      }));
+    }
+
+    function normalizeCipher(text) {
+      return text.replace(/\s+/g, " ").trim().replace(/[a-z]/g, (letter) => letter.toUpperCase());
+    }
+
+    function currentPlaintext() {
+      return ciphertext.replace(/[A-Z]/g, (letter) => cipherToPlain.get(letter) || "-");
+    }
+
+    function solutionExcerpt() {
+      const words = [];
+      let length = 0;
+      for (const word of currentPlaintext().split(" ")) {
+        length += Array.from(word).length + (words.length ? 1 : 0);
+        if (length > 50) break;
+        words.push(word);
+      }
+      return words.join(" ");
+    }
+
+    function copyWithSelection(text) {
+      const previousFocus = document.activeElement;
+      const field = document.createElement("textarea");
+      field.className = "clipboard-field";
+      field.readOnly = true;
+      field.value = text;
+      document.body.append(field);
+      try {
+        field.focus({ preventScroll: true });
+        field.select();
+        return document.execCommand("copy");
+      } catch {
+        return false;
+      } finally {
+        field.remove();
+        previousFocus?.focus({ preventScroll: true });
+      }
+    }
+
+    async function copyText(text, message) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        if (!copyWithSelection(text)) {
+          status.textContent = "This browser blocked clipboard access.";
+          return;
+        }
+      }
+      status.textContent = message;
+    }
+
+    function copyAlphabet(alphabet, substitutions, label) {
+      const text = Array.from(alphabet, (letter) => substitutions.get(letter) || "-").join("").toUpperCase();
+      return copyText(text, `${label} alphabet copied.`);
+    }
+
+    function loadCipher(text, substitutions = new Map()) {
+      closeEditor();
+      ciphertext = text;
+      cipherToPlain = substitutions;
+      input.value = text;
+      drawWorkingText();
+      drawCounts();
+      if (!ciphertext) setCountsVisible(false);
+      render();
+    }
+
+    byId("cipher-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = normalizeCipher(input.value);
+      if (!/[A-Z]/.test(text)) {
+        status.textContent = "Enter a cipher containing letters A–Z.";
+        input.focus();
+        return;
+      }
+      if (text !== ciphertext) loadCipher(text, ciphertext ? new Map() : cipherToPlain);
+      input.value = text;
+      puzzleLetters[0].button.focus({ preventScroll: true });
+      status.textContent = "Cipher loaded.";
+    });
+
+    input.addEventListener("input", () => {
+      byId("clear-cipher").disabled = !ciphertext && !input.value;
+    });
+    byId("clear-cipher").addEventListener("click", () => {
+      loadCipher("");
+      input.focus();
+      status.textContent = "Cipher cleared.";
+    });
+    byId("reset").addEventListener("click", () => {
+      closeEditor();
+      cipherToPlain.clear();
+      render();
+      status.textContent = "Guesses reset.";
+    });
+    countToggle.addEventListener("click", () => setCountsVisible(frequency.hidden));
+
+    copyExcerpt.addEventListener("click", () => {
+      const excerpt = solutionExcerpt();
+      if (!excerpt) {
+        status.textContent = "The first word exceeds 50 characters.";
+        return;
+      }
+      copyText(excerpt, "Solution excerpt copied.");
+    });
+    copySolution.addEventListener("click", () => copyText(currentPlaintext(), "Current solution copied."));
+    byId("copy-k2").addEventListener("click", () => copyAlphabet(plainAlphabet, invertKey(), "K2"));
+    byId("copy-k1").addEventListener("click", () => copyAlphabet(cipherAlphabet, cipherToPlain, "K1"));
+
+    byId("save").addEventListener("click", () => {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ ciphertext, substitutions: [...cipherToPlain] }));
+        status.textContent = "Work saved in this browser.";
+      } catch {
+        status.textContent = "This browser blocked local saving.";
+      }
+    });
+    byId("restore").addEventListener("click", () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        if (!saved) {
+          status.textContent = "There is no saved work in this browser.";
+          return;
+        }
+        loadCipher(normalizeCipher(saved.ciphertext), new Map(saved.substitutions));
+        status.textContent = "Saved work restored.";
+      } catch {
+        status.textContent = "Saved work could not be restored.";
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (!ciphertext || event.ctrlKey || event.metaKey || event.altKey || event.isComposing ||
+          event.target.closest("textarea, input, [contenteditable]")) return;
+      if (!/^[A-Z]$/.test(event.key)) return;
+      const tile = puzzleLetters.find(({ character }) => character === event.key);
+      if (!tile) return;
+      editGuess(tile);
+      event.preventDefault();
+    });
+
+    render();
+  </script>
+</body>
+</html>
