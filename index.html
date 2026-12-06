@@ -123,12 +123,13 @@
     .key-scroll { margin-top: .6rem; overflow-x: auto; }
     .key-row {
       display: grid;
-      grid-template-columns: repeat(26, minmax(.78rem, 1fr));
-      min-width: 20.6rem;
+      grid-template-columns: 2rem repeat(26, minmax(.78rem, 1fr));
+      min-width: 22.6rem;
       padding: .22rem .15rem;
       text-align: center;
       font: .9rem/1.4 var(--mono);
     }
+    .key-row-label { text-align: left; font-weight: 700; }
     .key-row.fixed { color: var(--muted); }
     .key-row .letter-button:focus-visible { outline-offset: -2px; }
     .key-row.mapping { background: var(--wash); border-radius: .3rem; color: var(--accent-dark); font-weight: 700; }
@@ -187,30 +188,38 @@
             <button type="button" id="copy-solution" disabled>Copy solution</button>
           </div>
         </div>
-        <p class="caption solve-hint" id="solve-hint">Click a letter in the working text or either key to edit its substitution. Press Backspace to erase a guess.</p>
+        <p class="caption solve-hint" id="solve-hint">Click a letter in the working text or either key and type its substitute. In the working text, typing advances to the next unknown letter. Press Space in the input box to clear a guess.</p>
         <div id="puzzle" class="puzzle"></div>
         <div id="frequency" class="frequency" hidden></div>
       </section>
 
       <div class="keys">
-        <section class="panel key-panel" aria-labelledby="k2-title">
-          <div class="bar">
-            <h2 id="k2-title">K2 key (plaintext → ciphertext):</h2>
-            <button type="button" id="copy-k2" aria-describedby="k2-title">Copy alphabet</button>
-          </div>
-          <div class="key-scroll">
-            <div class="key-row fixed" id="k2-reference" aria-label="Plaintext alphabet"></div>
-            <div class="key-row mapping" id="k2-key" aria-label="Ciphertext equivalents"></div>
-          </div>
-        </section>
         <section class="panel key-panel" aria-labelledby="k1-title">
           <div class="bar">
             <h2 id="k1-title">K1 key (ciphertext → plaintext):</h2>
             <button type="button" id="copy-k1" aria-describedby="k1-title">Copy alphabet</button>
           </div>
           <div class="key-scroll">
-            <div class="key-row fixed" id="k1-reference" aria-label="Ciphertext alphabet"></div>
-            <div class="key-row mapping" id="k1-key" aria-label="Plaintext equivalents"></div>
+            <div class="key-row fixed" id="k1-reference" aria-label="Ciphertext alphabet">
+              <strong class="key-row-label" aria-hidden="true">CT:</strong>
+            </div>
+            <div class="key-row mapping" id="k1-key" aria-label="Plaintext equivalents">
+              <strong class="key-row-label" aria-hidden="true">pt:</strong>
+            </div>
+          </div>
+        </section>
+        <section class="panel key-panel" aria-labelledby="k2-title">
+          <div class="bar">
+            <h2 id="k2-title">K2 key (plaintext → ciphertext):</h2>
+            <button type="button" id="copy-k2" aria-describedby="k2-title">Copy alphabet</button>
+          </div>
+          <div class="key-scroll">
+            <div class="key-row fixed" id="k2-reference" aria-label="Plaintext alphabet">
+              <strong class="key-row-label" aria-hidden="true">pt:</strong>
+            </div>
+            <div class="key-row mapping" id="k2-key" aria-label="Ciphertext equivalents">
+              <strong class="key-row-label" aria-hidden="true">CT:</strong>
+            </div>
           </div>
         </section>
       </div>
@@ -243,6 +252,7 @@
     let ciphertext = "";
     let cipherToPlain = new Map();
     let activeTile = null;
+    let skippedGuesses = "";
     let puzzleLetters = [];
 
     const guessEditor = document.createElement("input");
@@ -299,6 +309,7 @@
           guess.className = "guess";
           if (cipherAlphabet.includes(character)) {
             const tile = makeTile(character, guess);
+            tile.puzzleIndex = puzzleLetters.length;
             tile.button.tabIndex = seenLetters.has(character) ? -1 : 0;
             seenLetters.add(character);
             pair.append(tile.button, guess);
@@ -353,17 +364,18 @@
         puzzleLetters.some(({ character }) => !cipherToPlain.has(character));
     }
 
-    function editGuess(tile) {
+    function editGuess(tile, skipped = "") {
       closeEditor();
       activeTile = tile;
+      skippedGuesses = skipped;
       tile.guess.hidden = true;
-      guessEditor.value = tile.guess.textContent === "–" ? "" : tile.guess.textContent;
       guessEditor.classList.toggle("uppercase", tile.isK2);
       guessEditor.autocapitalize = tile.isK2 ? "characters" : "off";
       guessEditor.setAttribute("aria-label", `${tile.isK2 ? "Cipher" : "Plain"} letter for ${tile.character}`);
       tile.guess.after(guessEditor);
       render();
-      guessEditor.focus({ preventScroll: true });
+      guessEditor.value = tile.guess.textContent === "–" ? "" : tile.guess.textContent;
+      guessEditor.focus();
       guessEditor.select();
     }
 
@@ -371,13 +383,28 @@
       if (!activeTile) return;
       const { button, guess } = activeTile;
       activeTile = null;
+      skippedGuesses = "";
       guess.hidden = false;
       guessEditor.remove();
       if (returnFocus) button.focus({ preventScroll: true });
     }
 
+    function advanceGuess(puzzleIndex) {
+      let skipped = "";
+      for (let index = puzzleIndex + 1; index < puzzleLetters.length; index++) {
+        const next = puzzleLetters[index];
+        const plain = cipherToPlain.get(next.character);
+        if (!plain) {
+          editGuess(next, skipped);
+          return true;
+        }
+        skipped += plain;
+      }
+      return false;
+    }
+
     function applyGuess(letter) {
-      const { character, isK2 } = activeTile;
+      const { character, isK2, puzzleIndex } = activeTile;
       const cipher = isK2 ? letter.toUpperCase() : character;
       const plain = isK2 ? character : letter;
       if (plain) {
@@ -390,8 +417,10 @@
       } else if (cipher) {
         cipherToPlain.delete(cipher);
       }
-      closeEditor(true);
-      render();
+      if (!letter || puzzleIndex === undefined || !advanceGuess(puzzleIndex)) {
+        closeEditor(true);
+        render();
+      }
       status.textContent = letter ? `${cipher} decodes to ${plain}.` : `Assignment cleared for ${character}.`;
     }
 
@@ -399,8 +428,15 @@
       if (!activeTile || event.isComposing) return;
       const letter = guessEditor.value.toLowerCase();
       if (/^[a-z]$/.test(letter)) {
-        applyGuess(letter);
-      } else if (letter === "" || letter === "-") {
+        // Let users type through already-filled letters without reassigning the next blank.
+        const skippedIndex = skippedGuesses.indexOf(letter);
+        if (skippedIndex === -1) {
+          applyGuess(letter);
+        } else {
+          skippedGuesses = skippedGuesses.slice(skippedIndex + 1);
+          guessEditor.value = "";
+        }
+      } else if (letter === " " || letter === "-") {
         applyGuess("");
       } else {
         const previous = activeTile.guess.textContent;
