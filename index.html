@@ -214,11 +214,11 @@
             <button type="button" id="copy-k2" aria-describedby="k2-title">Copy alphabet</button>
           </div>
           <div class="key-scroll">
-            <div class="key-row fixed" id="k2-reference" aria-label="Plaintext alphabet">
-              <strong class="key-row-label" aria-hidden="true">pt:</strong>
-            </div>
             <div class="key-row mapping" id="k2-key" aria-label="Ciphertext equivalents">
               <strong class="key-row-label" aria-hidden="true">CT:</strong>
+            </div>
+            <div class="key-row fixed" id="k2-reference" aria-label="Plaintext alphabet">
+              <strong class="key-row-label" aria-hidden="true">pt:</strong>
             </div>
           </div>
         </section>
@@ -606,16 +606,6 @@
       } catch {
         status.textContent = "Saved work could not be restored.";
       }
-    });
-
-    document.addEventListener("keydown", (event) => {
-      if (!ciphertext || event.ctrlKey || event.metaKey || event.altKey || event.isComposing ||
-          event.target.closest("textarea, input, [contenteditable]")) return;
-      if (!/^[A-Z]$/.test(event.key)) return;
-      const tile = puzzleLetters.find(({ character }) => character === event.key);
-      if (!tile) return;
-      editGuess(tile);
-      event.preventDefault();
     });
 
     render();
