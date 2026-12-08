@@ -188,7 +188,7 @@
             <button type="button" id="copy-solution" disabled>Copy solution</button>
           </div>
         </div>
-        <p class="caption solve-hint" id="solve-hint">Click a letter in the working text or either key and type its substitute. In the working text, typing advances to the next unknown letter. Press Space in the input box to clear a guess.</p>
+        <p class="caption solve-hint" id="solve-hint">Click a letter in the working text or either key and type its substitute. In the working text, typing advances to the next unknown letter. Press Space, Backspace, or the dash key (-) in the input box to clear a guess.</p>
         <div id="puzzle" class="puzzle"></div>
         <div id="frequency" class="frequency" hidden></div>
       </section>
@@ -436,7 +436,8 @@
           skippedGuesses = skippedGuesses.slice(skippedIndex + 1);
           guessEditor.value = "";
         }
-      } else if (letter === " " || letter === "-") {
+      } else if (letter === " " || letter === "-" ||
+                 (letter === "" && event.inputType === "deleteContentBackward")) {
         applyGuess("");
       } else {
         const previous = activeTile.guess.textContent;
@@ -448,7 +449,13 @@
     guessEditor.addEventListener("input", readGuess);
     guessEditor.addEventListener("compositionend", readGuess);
     guessEditor.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || event.isComposing) return;
+      if (!activeTile || event.isComposing) return;
+      if (event.key === "Backspace") {
+        event.preventDefault();
+        applyGuess("");
+        return;
+      }
+      if (event.key !== "Escape") return;
       event.preventDefault();
       closeEditor(true);
       render();
